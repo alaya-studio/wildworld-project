@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta property="og:title" content="WildWorld" />
+  <meta property="og:description" content="A Large-Scale Dataset for Dynamic World Modeling with Actions and Explicit State toward Generative ARPG" />
+  <meta property="og:image" content="https://cdn.jsdelivr.net/gh/alaya-studio/wildworld-project@0.1.0/static/images/teaser.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="600" />
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <title>WildWorld</title>
+  <link rel="icon" type="image/x-icon" href="static/images/favicon.ico">
+  <!-- System font stack, no external font loading -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/alaya-studio/wildworld-project@0.1.0/static/css/bulma.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/alaya-studio/wildworld-project@0.1.0/static/css/fontawesome.all.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/jpswalsh/academicons@1/css/academicons.min.css">
+  <script defer src="https://cdn.jsdelivr.net/gh/alaya-studio/wildworld-project@0.1.0/static/js/fontawesome.all.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      margin: 0; padding: 0;
+      overflow: hidden;
+      height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: #000;
+    }
+
+    #fullpage {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      transition: transform 0.8s cubic-bezier(0.76, 0, 0.24, 1);
+    }
+
+    .fp-section {
+      width: 100%;
+      height: 100vh;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #page-nav {
+      position: fixed;
+      right: 1.5rem;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 1000;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .nav-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.25);
+      border: none;
+      cursor: pointer;
+      transition: all 0.4s ease;
+      padding: 0;
+    }
+    .nav-dot.active {
+      background: #fff;
+      transform: scale(1.3);
+    }
+    .nav-dot.dark {
+      background: rgba(0,0,0,0.15);
+    }
+    .nav-dot.dark.active {
+      background: #333;
+    }
+
+    .sec-hero {
+      background: #1a1a1a;
+      color: #fff;
+      flex-direction: column;
+      padding: 2rem;
+    }
+
+    .sec-hero .publication-title {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      font-size: 2.5rem;
+      font-weight: 700;
+      font-style: normal;
+      text-align: center;
+      max-width: 1100px;
+      line-height: 1.25;
+      margin-bottom: 2rem;
+      letter-spacing: 0.01em;
+      opacity: 0; transform: translateY(40px);
+    }
+    .sec-hero .publication-title .t-main { color: #fff; }
+    .sec-hero .publication-title .t-red { color: #c0392b; }
+    .sec-hero .publication-title .t-blue { color: #2980b9; }
+    .sec-hero .publication-title .t-orange { color: #d35400; }
+
+    .sec-hero .publication-authors {
+      text-align: center;
+      max-width: 56rem;
+      font-size: 1.05rem;
+      color: #ccc;
+      opacity: 0; transform: translateY(30px);
+    }
+    .sec-hero .author-block { display: inline-block; margin: 0 0.3rem; }
+    .sec-hero .affiliations { margin-top: 0.75rem; font-size: 0.95rem; color: #999; }
+    .sec-hero .corresponding { margin-top: 0.5rem; font-size: 0.85rem; color: #888; }
+
+    .sec-hero .publication-links {
+      margin-top: 1.5rem;
+      display: flex; gap: 0.75rem;
+      justify-content: center; flex-wrap: wrap;
+      opacity: 0; transform: translateY(20px);
+    }
+
+    .pub-btn {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      padding: 0.6rem 1.25rem; border-radius: 999px;
+      font-size: 0.9rem; font-weight: 600; text-decoration: none;
+      transition: all 0.3s ease;
+      border: 1.5px solid rgba(255,255,255,0.25);
+      color: #fff; background: rgba(255,255,255,0.08);
+    }
+    .pub-icon { width: 1em; height: 1em; fill: currentColor; flex: none; }
+    .pub-btn:hover { background: rgba(255,255,255,0.18); border-color: rgba(255,255,255,0.5); transform: translateY(-2px); }
+
+    .scroll-hint {
+      position: absolute; bottom: 2.5rem; left: 50%;
+      transform: translateX(-50%);
+      text-align: center; color: #555; font-size: 0.85rem;
+      opacity: 0;
+      animation: none;
+    }
+    .scroll-hint i { display: block; margin-top: 0.4rem; font-size: 1.2rem; }
+
+    @keyframes pulse-hint {
+      0%, 100% { opacity: 0.5; transform: translateX(-50%) translateY(0); }
+      50% { opacity: 1; transform: translateX(-50%) translateY(6px); }
+    }
+
+    .sec-hero.phase-0 .publication-title { opacity: 1; transform: translateY(0); transition: all 0.8s cubic-bezier(0.16, 1, 0.3, 1); }
+    .sec-hero.phase-0 .publication-authors { opacity: 1; transform: translateY(0); transition: all 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.15s; }
+    .sec-hero.phase-0 .publication-links { opacity: 1; transform: translateY(0); transition: all 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.3s; }
+    .sec-hero.phase-0 .scroll-hint { animation: pulse-hint 2s ease-in-out infinite 1.2s; }
+
+    .sec-video {
+      background: #eeeeee;
+      color: #333;
+      flex-direction: column;
+    }
+
+    .sec-video .video-wrapper {
+      width: 90%; max-width: 1200px;
+      aspect-ratio: 16/9;
+      border-radius: 16px; overflow: hidden;
+      box-shadow: 0 0 80px rgba(50,116,216,0.12);
+      opacity: 0; transform: scale(0.92);
+      transition: all 1s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .sec-video video,
+    .sec-video iframe {
+      width: 100%; height: 100%; display: block;
+      border: none; border-radius: 16px;
+    }
+
+    .sec-video .video-hint {
+      margin-top: 1.25rem; font-size: 0.95rem; color: #999;
+      opacity: 0; transform: translateY(12px);
+      transition: all 0.8s ease 0.4s;
+    }
+
+    .sec-video.phase-0 .video-wrapper { opacity: 1; transform: scale(1); }
+    .sec-video.phase-0 .video-hint { opacity: 1; transform: translateY(0); }
+
+    .sec-content {
+      background: #eeeeee;
+      color: #333;
+      flex-direction: column;
+      padding: 4rem 2rem;
+    }
+
+    .sec-content .section-inner {
+      max-width: 960px;
+      width: 100%;
+      overflow-y: auto;
+      max-height: 90vh;
+      padding-right: 0.5rem;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    .sec-content .section-inner::-webkit-scrollbar { display: none; }
+
+    .section-title {
+      font-size: 2rem; font-weight: 700;
+      margin-bottom: 1.5rem; text-align: center; color: #111;
+      opacity: 0; transform: translateY(40px);
+      transition: all 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .section-text {
+      font-size: 1.05rem; line-height: 1.8; color: #555; margin-bottom: 2rem;
+      opacity: 0; transform: translateY(30px);
+      transition: all 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.12s;
+    }
+    .section-text b { color: #222; }
+    .section-text ul { margin-top: 0.75rem; margin-left: 1.25rem; }
+    .section-text li { margin-bottom: 0.5rem; }
+
+    .figure-container {
+      text-align: center;
+      opacity: 0; transform: translateY(40px);
+      transition: all 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.25s;
+    }
+    .figure-container img {
+      width: 100%; height: auto; border-radius: 12px;
+    }
+
+    .table-caption {
+      color: #999; font-size: 0.9rem; margin-top: 0.75rem; text-align: center;
+    }
+
+    .figure-group { margin-top: 2rem; }
+    .figure-group + .figure-group { margin-top: 2.5rem; }
+
+    .figure-container.fig-2 {
+      transition-delay: 0.4s;
+    }
+
+    .sec-content.phase-0 .section-title { opacity: 1; transform: translateY(0); }
+    .sec-content.phase-0 .section-text { opacity: 1; transform: translateY(0); }
+    .sec-content.phase-0 .figure-container { opacity: 1; transform: translateY(0); }
+
+    .sec-content pre {
+      background: #f5f5f5 !important;
+      border-radius: 8px !important;
+      padding: 1.25rem !important;
+      font-size: 0.85rem !important;
+      color: #333; overflow-x: auto;
+      opacity: 0; transform: translateY(20px);
+      transition: all 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.15s;
+    }
+    .sec-content.phase-0 pre { opacity: 1; transform: translateY(0); }
+
+    .site-footer {
+      margin-top: 2rem; padding-top: 1.5rem;
+      border-top: 1px solid #eee; text-align: center;
+      opacity: 0; transition: all 0.6s ease 0.3s;
+    }
+    .site-footer p { color: #999; font-size: 0.85rem; }
+    .site-footer a { color: #3274D8; }
+    .sec-content.phase-0 .site-footer { opacity: 1; }
+
+    .update-badge {
+      color: red;
+      font-weight: bold;
+      animation: blink-badge 1s ease-in-out infinite;
+    }
+
+    @keyframes blink-badge {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.2; }
+    }
+
+    @media screen and (max-width: 768px) {
+      .sec-hero .publication-title { font-size: 1.8rem; }
+      .sec-video .video-wrapper { width: 95%; }
+      .sec-content { padding: 2.5rem 1.25rem; }
+      .section-title { font-size: 1.5rem; }
+      #page-nav { right: 0.75rem; }
+    }
+  </style>
+</head>
+
+<body>
+
+  <nav id="page-nav"></nav>
+
+  <div id="fullpage">
+
+    <section class="fp-section sec-hero" data-bg="dark">
+      <h1 class="publication-title">
+        <span class="t-main" style="font-size: 4rem;">WildWorld</span><br>
+        <span class="t-main">A Large-Scale Dataset for Dynamic World Modeling<br>
+        with </span><span class="t-red">Actions</span><span class="t-main"> and </span><span class="t-blue">Explicit State</span><span class="t-main"> toward </span><span class="t-orange">Generative ARPG</span>
+      </h1>
+      <div class="publication-authors">
+        <span class="author-block">Zhen Li<sup>&nbsp;1,2,4,*</sup></span>,
+        <span class="author-block">Zian Meng<sup>&nbsp;1,3,*</sup></span>,
+        <span class="author-block">Shuwei Shi<sup>&nbsp;1</sup></span>,
+        <span class="author-block">Wenshuo Peng<sup>&nbsp;5</sup></span>,<br>
+        <span class="author-block">Yuwei Wu<sup>&nbsp;2,4,&#x1F4E7;</sup></span>,
+        <span class="author-block">Bo Zheng<sup>&nbsp;1</sup></span>,
+        <span class="author-block">Chuanhao Li<sup>&nbsp;1,&#x1F4E7;</sup></span>,
+        <span class="author-block">Kaipeng Zhang<sup>&nbsp;1,&#x1F4E7;</sup></span>
+        <div class="affiliations">
+          <sup>1</sup>Alaya Studio, Shanda AI Research Tokyo,
+          <sup>2</sup>Beijing Institute of Technology,
+          <sup>3</sup>Shanghai Innovation Institute<br>
+          <sup>4</sup>Shenzhen MSU-BIT University,
+          <sup>5</sup>Tsinghua University
+        </div>
+        <div class="corresponding">
+          &#x1F4E7; Corresponding authors: wuyuwei@bit.edu.cn; chuanhao.li@shanda.com; kaipeng.zhang@shanda.com
+        </div>
+      </div>
+      <div class="publication-links">
+        <a href="https://arxiv.org/abs/2603.23497" target="_blank" class="pub-btn">
+          <i class="ai ai-arxiv"></i> Paper
+        </a>
+        <a href="https://github.com/ShandaAI/WildWorld" target="_blank" class="pub-btn">
+          <svg class="pub-icon" viewBox="0 0 496 512" aria-hidden="true"><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg>
+          <span>Code</span>
+        </a>
+        <a href="https://huggingface.co/datasets/Lixsp11/WildWorld" target="_blank" rel="noopener noreferrer" class="pub-btn">
+          <span class="hf-emoji">&#129303;</span><span>Dataset <span class="update-badge">(NEW)</span></span>
+        </a>
+      </div>
+      <div class="scroll-hint">
+        Scroll to explore
+        <i class="fas fa-chevron-down"></i>
+      </div>
+    </section>
+
+    <section class="fp-section sec-video" data-bg="light">
+      <div class="video-wrapper">
+        <video id="demo-video" controls playsinline preload="auto"></video>
+      </div>
+      <div class="video-hint">&#x1F50A; Watch the WildWorld introduction video &nbsp;|&nbsp; <a href="https://www.youtube.com/watch?v=9vcSg553r2g" target="_blank" style="color:#3274D8; text-decoration:none;">Watch on YouTube &rarr;</a></div>
+    </section>
+
+    <section class="fp-section sec-content" data-bg="light">
+      <div class="section-inner">
+        <h2 class="section-title">Introduction</h2>
+        <div class="section-text">
+          <p>Learning a predictive world model requires inferring latent states and modeling their action-conditioned transitions. However, existing datasets typically lack diverse action spaces, and actions are directly tied to visual observations rather than mediated by underlying states.</p>
+          <p>In many scenarios, actions manifest through <b>implicit state transitions</b> rather than explicit visual changes. For example, the action "shoot" affects internal state variables like "remaining ammunition", which cannot be reliably inferred from pixels alone, yet crucially determines future visual outcomes.</p>
+          <p><b>WildWorld</b> addresses this by providing a large-scale action-conditioned world modeling dataset with <b>explicit state annotations</b>, automatically collected from <em>Monster Hunter: Wilds</em> &mdash; a photorealistic AAA action RPG. It contains RGB frames with aligned depth maps, camera poses, skeleton, and action / state ground truth. We provide both fine-grained action-level captions and sample-level captions, making the dataset applicable to various experimental settings.</p>
+        </div>
+        <div class="figure-container">
+          <img src="https://cdn.jsdelivr.net/gh/alaya-studio/wildworld-project@0.1.0/static/images/teaser.png" alt="WildWorld multi-modal annotations">
+        </div>
+      </div>
+    </section>
+
+    <section class="fp-section sec-content" data-bg="light">
+      <div class="section-inner">
+        <h2 class="section-title">Dataset Construction</h2>
+        <div class="section-text">
+          <p>We design a fully automated pipeline with four stages: (1) <b>Automated Game Play</b> via programmatic UI navigation and behavior-tree-driven AI; (2) <b>Multi-Stream Recording</b> with timestamp-embedded frame-wise synchronization; (3) <b>Data Processing &amp; Filtering</b> that removes short clips, shot-cuts, stuttering, extreme luminance, and occlusions; (4) <b>Hierarchical Captioning</b> with action-level captions grounded in state ground truth and sample-level summaries via LLM.</p>
+        </div>
+        <div class="figure-container">
+          <img src="https://cdn.jsdelivr.net/gh/alaya-studio/wildworld-project@0.1.0/static/images/framework-arxiv.png" alt="WildWorld dataset curation pipeline">
+        </div>
+      </div>
+    </section>
+
+    <section class="fp-section sec-content" data-bg="light">
+      <div class="section-inner">
+        <h2 class="section-title">Dataset Overview</h2>
+        <div class="section-text">
+          <p>WildWorld contains <b>108M+ annotated frames</b> with <b>450+ action types</b> across <b>29 monster species</b>, 4 player characters, 4 weapon types, and 5 distinct open-world stages. The dataset covers 66% combat and 34% traversal scenarios with a natural long-tail action distribution.</p>
+        </div>
+        <div class="figure-container">
+          <img src="https://cdn.jsdelivr.net/gh/alaya-studio/wildworld-project@0.1.0/static/images/dataset_overview_figure.png" alt="Dataset statistics overview">
+        </div>
+      </div>
+    </section>
+
+    <section class="fp-section sec-content" data-bg="light">
+      <div class="section-inner">
+        <h2 class="section-title">WildBench</h2>
+        <div class="section-text">
+          <p>We propose <b>WildBench</b>, a comprehensive benchmark with 200 curated test samples evaluating interactive world models from four perspectives:</p>
+          <ul>
+            <li><b>Video Quality</b> &mdash; Motion Smoothness, Dynamic Degree, Aesthetic Quality, Image Quality (VBench).</li>
+            <li><b>Camera Control</b> &mdash; Absolute Trajectory Error (ATE) and Relative Pose Error (RPE) via SfM.</li>
+            <li><b>Action Following</b> &mdash; Whether generated videos faithfully reflect input actions.</li>
+            <li><b>State Alignment</b> &mdash; Alignment between generated and ground truth state evolution via keypoint tracking.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="fp-section sec-content" data-bg="light" style="height: auto; min-height: 100vh;">
+      <div class="section-inner">
+        <h2 class="section-title">Experiments</h2>
+        <div class="section-text">
+          <p>We evaluate several interactive video generation approaches on WildWorld under different conditioning settings:</p>
+          <ul>
+            <li><b>Baseline</b> &mdash; Wan2.2-TI2V-5B, text+image-to-video generation without explicit control signals.</li>
+            <li><b>CamCtrl</b> &mdash; Camera-conditioned generation using ground-truth per-frame camera poses.</li>
+            <li><b>SkelCtrl</b> &mdash; Skeleton-conditioned generation taking rendered skeleton pose videos.</li>
+            <li><b>StateCtrl</b> &mdash; State-conditioned generation using camera, skeletons, and world states jointly.</li>
+            <li><b>StateCtrl-AR</b> &mdash; Autoregressive variant predicting states from the first frame only.</li>
+          </ul>
+        </div>
+        <div class="figure-container figure-group">
+          <img src="https://cdn.jsdelivr.net/gh/alaya-studio/wildworld-project@0.1.0/static/images/table1.png" alt="Quantitative results">
+          <p class="table-caption">Quantitative comparison of different approaches trained on WildWorld and evaluated on WildBench.</p>
+        </div>
+        <div class="figure-container figure-group fig-2">
+          <img src="https://cdn.jsdelivr.net/gh/alaya-studio/wildworld-project@0.1.0/static/images/qualitative_comparison_v2.png" alt="Qualitative comparison">
+          <p class="table-caption">Qualitative comparison of different approaches trained on WildWorld and evaluated on WildBench.</p>
+        </div>
+      </div>
+    </section>
+    
+    <section class="fp-section sec-content" data-bg="light" style="min-height: auto; height: auto;">
+      <div class="section-inner">
+        <h2 class="section-title">BibTeX</h2>
+        <pre><code>@misc{li2026wildworldlargescaledatasetdynamic,
+      title={WildWorld: A Large-Scale Dataset for Dynamic World Modeling with Actions and Explicit State toward Generative ARPG}, 
+      author={Zhen Li and Zian Meng and Shuwei Shi and Wenshuo Peng and Yuwei Wu and Bo Zheng and Chuanhao Li and Kaipeng Zhang},
+      year={2026},
+      eprint={2603.23497},
+      archivePrefix={arXiv},
+      primaryClass={cs.CV},
+      url={https://arxiv.org/abs/2603.23497}, 
+}</code></pre>
+        <footer class="site-footer">
+          <p>This page was built using the <a href="https://github.com/eliahuhorwitz/Academic-project-page-template" target="_blank">Academic Project Page Template</a>.</p>
+        </footer>
+      </div>
+    </section>
+
+  </div><!-- end #fullpage -->
+
+  <script>
+  /* ---- HLS Video Setup ---- */
+  (function() {
+    var video = document.getElementById('demo-video');
+    var hlsSrc = 'https://cdn.jsdelivr.net/gh/alaya-studio/wildworld-project@0.1.0/static/videos/demo.m3u8';
+    var mp4Fallback = 'static/videos/demo.mp4';
+
+    if (Hls.isSupported()) {
+      var hls = new Hls();
+      hls.loadSource(hlsSrc);
+      hls.attachMedia(video);
+    } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+      video.src = hlsSrc;
+    } else {
+      video.src = mp4Fallback;
+    }
+  })();
+  </script>
+
+  <script>
+  (function() {
+    var container = document.getElementById('fullpage');
+    var sections  = document.querySelectorAll('.fp-section');
+    var total     = sections.length;
+    var current   = 0;
+    var isAnimating = false;
+    var LOCK_MS   = 800;
+
+    var nav = document.getElementById('page-nav');
+    for (var i = 0; i < total; i++) {
+      var dot = document.createElement('button');
+      dot.className = 'nav-dot';
+      dot.setAttribute('data-index', i);
+      dot.addEventListener('click', function() {
+        goTo(parseInt(this.getAttribute('data-index')));
+      });
+      nav.appendChild(dot);
+    }
+    var dots = nav.querySelectorAll('.nav-dot');
+
+    function updateDots() {
+      for (var i = 0; i < dots.length; i++) {
+        dots[i].classList.remove('active', 'dark');
+        if (i === current) dots[i].classList.add('active');
+        if (sections[current].getAttribute('data-bg') === 'light') {
+          dots[i].classList.add('dark');
+        }
+      }
+    }
+
+    function activateSection(index) {
+      sections[index].classList.add('phase-0');
+
+      var inner = sections[index].querySelector('.section-inner');
+      if (inner) inner.scrollTop = 0;
+    }
+
+    function deactivateSection(index) {
+      sections[index].classList.remove('phase-0');
+    }
+
+    function goTo(index) {
+      if (index < 0 || index >= total || index === current || isAnimating) return;
+
+      isAnimating = true;
+
+      deactivateSection(current);
+
+      current = index;
+
+      container.style.transform = 'translateY(' + (-current * 100) + 'vh)';
+
+      updateDots();
+
+      setTimeout(function() {
+        activateSection(current);
+      }, 300);
+
+      setTimeout(function() {
+        isAnimating = false;
+      }, LOCK_MS);
+    }
+
+    function canScrollInner(section, direction) {
+      var inner = section.querySelector('.section-inner');
+      if (!inner) return false;
+      var scrollable = inner.scrollHeight > inner.clientHeight + 2;
+      if (!scrollable) return false;
+      if (direction > 0) {
+        return inner.scrollTop + inner.clientHeight < inner.scrollHeight - 2;
+      } else {
+        return inner.scrollTop > 2;
+      }
+    }
+
+    var wheelAccumulator = 0;
+    var wheelThreshold = 50;
+    var wheelTimer = null;
+
+    window.addEventListener('wheel', function(e) {
+      e.preventDefault();
+
+      if (isAnimating) return;
+
+      var section = sections[current];
+      var direction = e.deltaY > 0 ? 1 : -1;
+
+      if (canScrollInner(section, direction)) {
+        var inner = section.querySelector('.section-inner');
+        inner.scrollTop += e.deltaY;
+        return;
+      }
+
+      wheelAccumulator += Math.abs(e.deltaY);
+
+      clearTimeout(wheelTimer);
+      wheelTimer = setTimeout(function() { wheelAccumulator = 0; }, 200);
+
+      if (wheelAccumulator >= wheelThreshold) {
+        wheelAccumulator = 0;
+        goTo(current + direction);
+      }
+    }, { passive: false });
+
+    var touchStartY = 0;
+    var touchMoved = false;
+
+    window.addEventListener('touchstart', function(e) {
+      touchStartY = e.touches[0].clientY;
+      touchMoved = false;
+    }, { passive: true });
+
+    window.addEventListener('touchmove', function(e) {
+      if (isAnimating) return;
+      var deltaY = touchStartY - e.touches[0].clientY;
+      var direction = deltaY > 0 ? 1 : -1;
+
+      var section = sections[current];
+      if (canScrollInner(section, direction)) {
+        return;
+      }
+
+      if (!touchMoved && Math.abs(deltaY) > 50) {
+        touchMoved = true;
+        goTo(current + direction);
+      }
+    }, { passive: true });
+
+    window.addEventListener('keydown', function(e) {
+      if (isAnimating) return;
+      if (e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === ' ') {
+        e.preventDefault();
+        var section = sections[current];
+        if (canScrollInner(section, 1)) {
+          var inner = section.querySelector('.section-inner');
+          inner.scrollTop += 120;
+        } else {
+          goTo(current + 1);
+        }
+      } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
+        e.preventDefault();
+        var section2 = sections[current];
+        if (canScrollInner(section2, -1)) {
+          var inner2 = section2.querySelector('.section-inner');
+          inner2.scrollTop -= 120;
+        } else {
+          goTo(current - 1);
+        }
+      }
+    });
+
+    updateDots();
+    setTimeout(function() {
+      activateSection(0);
+    }, 100);
+
+  })();
+  </script>
+
+</body>
+</html>
